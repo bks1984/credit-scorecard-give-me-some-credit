@@ -1,0 +1,41 @@
+{
+  "development": {
+    "n": 104573,
+    "bad_rate": 0.06699626098514913,
+    "auc": 0.8442199155057155,
+    "gini": 0.688439831011431,
+    "ks": 0.5334626972382515
+  },
+  "holdout": {
+    "n": 44817,
+    "bad_rate": 0.06700582368297744,
+    "auc": 0.8488454754059576,
+    "gini": 0.6976909508119151,
+    "ks": 0.5506361195125724
+  },
+  "psi_score_dev_vs_holdout": 0.00028732580116263526,
+  "hosmer_lemeshow_holdout": {
+    "stat": 39.3838439420219,
+    "p_value": 4.171458686363927e-06
+  },
+  "scaling": {
+    "base_score": 600,
+    "base_odds": 50,
+    "pdo": 20,
+    "factor": 28.85390081777927,
+    "offset": 487.1228762045055
+  },
+  "features": {
+    "RevolvingUtilizationOfUnsecuredLines": -0.6664325710132013,
+    "NumberOfTimes90DaysLate": -0.5890856097680787,
+    "NumberOfTime30-59DaysPastDueNotWorse": -0.5968414180103676,
+    "age": -0.4272342744057908,
+    "MonthlyIncome": -0.29029348475841193,
+    "NumberOfDependents": -0.25990106278356384
+  },
+  "intercept": -2.607510127790279,
+  "score_range_holdout": [
+    418,
+    623
+  ]
+}

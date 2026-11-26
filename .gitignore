@@ -1,0 +1,10 @@
+data/*.csv
+data/*.zip
+data/*.xls
+reports/test_scores.csv
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+.env

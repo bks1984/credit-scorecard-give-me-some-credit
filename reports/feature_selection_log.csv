@@ -1,0 +1,11 @@
+feature,decision,reason
+RevolvingUtilizationOfUnsecuredLines,kept,IV 1.116
+NumberOfTimes90DaysLate,kept,IV 0.845
+NumberOfTime30-59DaysPastDueNotWorse,kept,IV 0.716
+age,kept,IV 0.262
+NumberOfOpenCreditLinesAndLoans,dropped,wrong coefficient sign
+MonthlyIncome,kept,IV 0.071
+NumberRealEstateLoansOrLines,dropped,wrong coefficient sign
+NumberOfTime60-89DaysPastDueNotWorse,dropped,wrong coefficient sign
+NumberOfDependents,kept,IV 0.038
+DebtRatio,dropped,IV 0.018 < 0.02

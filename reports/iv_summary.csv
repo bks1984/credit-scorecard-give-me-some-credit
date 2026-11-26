@@ -1,0 +1,11 @@
+feature,iv,n_bins,trend,predictive_power
+RevolvingUtilizationOfUnsecuredLines,1.1158825222680893,6,risk increases,Very strong (check leakage)
+NumberOfTimes90DaysLate,0.8449335468076384,4,risk increases,Very strong (check leakage)
+NumberOfTime30-59DaysPastDueNotWorse,0.716466214545402,5,risk increases,Very strong (check leakage)
+age,0.2618392322564501,6,risk decreases,Medium
+NumberOfOpenCreditLinesAndLoans,0.08710890336178594,4,risk decreases,Weak
+MonthlyIncome,0.07071867876827162,6,risk decreases,Weak
+NumberRealEstateLoansOrLines,0.04289278949989322,2,risk decreases,Weak
+NumberOfTime60-89DaysPastDueNotWorse,0.038226304758483286,3,risk increases,Weak
+NumberOfDependents,0.03797154550262496,5,risk increases,Weak
+DebtRatio,0.017660033865706505,2,risk increases,Useless
