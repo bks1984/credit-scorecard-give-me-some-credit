@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Scorecard Dashboard</title>
+<meta name="description" content="Interactive validation dashboard for a WoE / logistic-regression credit scorecard built on Kaggle's Give Me Some Credit data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{
+  --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f0efec; --border:#e4e3df;
+  --ink:#0b0b0b; --ink-2:#52514e; --ink-3:#8a8984; --grid:#ecebe7;
+  --good:#2a78d6; --bad:#eb6834; --muted:#b9b8b2; --accent:#2a78d6;
+  --st-good:#0ca30c; --st-warn:#fab219; --st-crit:#d03b3b;
+  --shadow:0 1px 2px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:#0d0d0d; --surface:#1a1a19; --surface-2:#262624; --border:#383835;
+    --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#8f8e87; --grid:#2c2c2a;
+    --good:#3987e5; --bad:#d95926; --muted:#5d5c57; --accent:#3987e5;
+    --st-good:#0ca30c; --st-warn:#fab219; --st-crit:#e66767; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#0d0d0d; --surface:#1a1a19; --surface-2:#262624; --border:#383835;
+  --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#8f8e87; --grid:#2c2c2a;
+  --good:#3987e5; --bad:#d95926; --muted:#5d5c57; --accent:#3987e5;
+  --st-good:#0ca30c; --st-warn:#fab219; --st-crit:#e66767; --shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;font-size:14px;line-height:1.45}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+.sub{color:var(--ink-2);font-size:13px}
+.sub a{color:var(--accent)}
+.theme-btn{background:var(--surface);border:1px solid var(--border);color:var(--ink-2);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-size:12px}
+/* filter bar */
+.filters{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(6px);
+  border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:10px}
+@media (max-width:700px){.filters{position:static}}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f label{font-size:11px;color:var(--ink-3);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px;max-width:190px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink-2);padding:6px 10px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button.on{background:var(--surface-2);color:var(--ink);font-weight:600}
+.reset{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);border-radius:8px;padding:6px 12px;cursor:pointer;margin-left:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:22px;margin:0 0 12px}
+.chip{font-size:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:2px 4px 2px 10px;color:var(--ink-2);display:inline-flex;gap:4px;align-items:center}
+.chip button{border:0;background:transparent;color:var(--ink-3);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
+.chip.none{background:transparent;border-style:dashed}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.kpi .k{font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em;font-weight:500}
+.kpi .v{font-size:24px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;color:var(--ink-2);margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid currentColor}
+.badge.good{color:var(--st-good)} .badge.warn{color:#b07800} .badge.crit{color:var(--st-crit)}
+:root[data-theme="dark"] .badge.warn{color:var(--st-warn)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .badge.warn{color:var(--st-warn)}}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.c6{grid-column:span 6}.c4{grid-column:span 4}.c8{grid-column:span 8}.c12{grid-column:span 12}.c5{grid-column:span 5}.c7{grid-column:span 7}
+@media (max-width:960px){.c6,.c4,.c8,.c5,.c7{grid-column:span 12}}
+.card h2{font-size:14px;margin:0;font-weight:600}
+.card .note{font-size:12px;color:var(--ink-2);margin:2px 0 8px}
+.card-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);margin:4px 0 2px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.legend i.sq{height:10px;width:10px;border-radius:3px}
+.chart{width:100%;position:relative}
+svg{display:block;overflow:visible}
+.axis text{fill:var(--ink-3);font-size:11px;font-family:inherit}
+.axis path,.axis line{stroke:var(--border)}
+.gridline line{stroke:var(--grid)} .gridline path{display:none}
+.axlabel{fill:var(--ink-3);font-size:11px}
+.toggle{font-size:12px;color:var(--ink-2);display:flex;gap:6px;align-items:center}
+/* strategy */
+.strategy{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 10px}
+.mini{background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.mini .k{font-size:11px;color:var(--ink-3)} .mini .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.cut-row{display:flex;gap:10px;align-items:center}
+.cut-row output{font-weight:600;font-variant-numeric:tabular-nums;min-width:38px}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:500;color:var(--ink-3);font-size:11px;text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--border);padding:6px 8px;position:sticky;top:0;background:var(--surface)}
+td{padding:5px 8px;border-bottom:1px solid var(--grid);color:var(--ink)}
+td.num,th.num{text-align:right}
+tr.sel td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+tr.clickable{cursor:pointer} tr.clickable:hover td{background:var(--surface-2)}
+.feat-cell{color:var(--ink-2);font-weight:500}
+.scroll{max-height:420px;overflow:auto}
+code{font-size:12px}
+.bar-in{display:inline-block;height:8px;border-radius:2px;background:var(--good);vertical-align:middle}
+/* tooltip */
+#tip{position:fixed;pointer-events:none;z-index:50;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;
+  padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.12);opacity:0;transition:opacity .08s;max-width:260px}
+#tip .t{font-weight:600;margin-bottom:3px}
+#tip .r{display:flex;justify-content:space-between;gap:14px;color:var(--ink-2)}
+#tip .r b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#tip .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.loading{padding:60px;text-align:center;color:var(--ink-2)}
+footer{margin-top:22px;font-size:12px;color:var(--ink-3)}
+footer a{color:var(--ink-2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Credit Scorecard: Performance &amp; Validation</h1>
+      <div class="sub">Kaggle <i>Give Me Some Credit</i> · 149,390 borrowers · target: 90+ days past due within 2 years ·
+        <a href="https://github.com/bks1984/credit-scorecard-give-me-some-credit">source &amp; methodology</a></div>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle colour theme">◐ Theme</button>
+  </header>
+
+  <div class="filters" id="filters" role="region" aria-label="Filters">
+    <div class="f"><label>Sample</label>
+      <div class="seg" id="sampleSeg">
+        <button data-v="all" class="on">All</button><button data-v="0">Development</button><button data-v="1">Holdout</button>
+      </div>
+    </div>
+    <div id="charFilters" style="display:contents"></div>
+    <div class="f"><label>Score band</label><select id="bandSel"></select></div>
+    <button class="reset" id="resetBtn" type="button">Reset filters</button>
+  </div>
+  <div class="chips" id="chips"></div>
+
+  <div id="app"><div class="loading">Loading 149,390 accounts…</div></div>
+
+  <footer>
+    All metrics are recomputed in the browser from account-level scores for the current filter selection.
+    Scaling: 600 points = 50:1 good/bad odds, 20 points to double the odds. Built with d3.js.
+  </footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(() => {
+const fmtPct = d3.format(".1%"), fmtPct2 = d3.format(".2%"), fmtInt = d3.format(","), fmt3 = d3.format(".3f"), fmt4 = d3.format(".4f");
+const SHORT = {
+  "RevolvingUtilizationOfUnsecuredLines":"Revolving utilisation",
+  "NumberOfTimes90DaysLate":"Times 90+ days late",
+  "NumberOfTime30-59DaysPastDueNotWorse":"Times 30-59 days late",
+  "NumberOfTime60-89DaysPastDueNotWorse":"Times 60-89 days late",
+  "age":"Age","MonthlyIncome":"Monthly income","NumberOfDependents":"Dependents",
+  "DebtRatio":"Debt ratio","NumberOfOpenCreditLinesAndLoans":"Open credit lines",
+  "NumberRealEstateLoansOrLines":"Real-estate loans"
+};
+const short = f => SHORT[f] || f;
+const BAND_EDGES = [460,480,500,520,540,560,580,600,620];
+const bandLabel = i => i===0 ? `< ${BAND_EDGES[0]}` : i===BAND_EDGES.length ? `≥ ${BAND_EDGES.at(-1)}` : `${BAND_EDGES[i-1]}–${BAND_EDGES[i]-1}`;
+const NB = BAND_EDGES.length + 1;
+const bandOf = s => { let i=0; while(i<BAND_EDGES.length && s>=BAND_EDGES[i]) i++; return i; };
+
+// ---------- theme
+const themeBtn = document.getElementById("themeBtn");
+try { const t = localStorage.getItem("sc-theme"); if (t) document.documentElement.dataset.theme = t; } catch(e){}
+themeBtn.onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme==="dark"
+    : matchMedia("(prefers-color-scheme: dark)").matches;
+  const next = dark ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("sc-theme", next); } catch(e){}
+};
+
+// ---------- tooltip
+const tip = document.getElementById("tip");
+function showTip(ev, title, rows){
+  tip.innerHTML = `<div class="t">${title}</div>` + rows.map(([k,v,c]) =>
+    `<div class="r"><span>${c?`<span class="sw" style="background:${c}"></span>`:""}${k}</span><b>${v}</b></div>`).join("");
+  tip.style.opacity = 1;
+  const pad = 14, r = tip.getBoundingClientRect();
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - pad;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => tip.style.opacity = 0;
+
+fetch("data/dashboard.json").then(r => r.json()).then(init).catch(err => {
+  document.getElementById("app").innerHTML = `<div class="loading">Could not load data/dashboard.json (${err}). Serve this folder over HTTP.</div>`;
+});
+
+function init(data){
+  const M = data.meta, W = M.row_width, N = M.n, raw = data.rows;
+  const CH = M.characteristics, NF = CH.length;
+  const score = new Int16Array(N), bad = new Uint8Array(N), samp = new Uint8Array(N), band = new Uint8Array(N);
+  const bins = CH.map(() => new Uint8Array(N));
+  for (let i=0, o=0; i<N; i++, o+=W){
+    score[i] = (raw.charCodeAt(o)-48)*100 + (raw.charCodeAt(o+1)-48)*10 + (raw.charCodeAt(o+2)-48);
+    bad[i] = raw.charCodeAt(o+3)-48; samp[i] = raw.charCodeAt(o+4)-48;
+    for (let f=0; f<NF; f++) bins[f][i] = raw.charCodeAt(o+5+f)-48;
+    band[i] = bandOf(score[i]);
+  }
+  const SMIN = d3.min(score), SMAX = d3.max(score);
+  const {offset, factor} = M.scaling;
+  const pdOf = s => 1/(1+Math.exp((s-offset)/factor));
+
+  // ---------- state
+  const S = { sample:"all", bins:Array(NF).fill(-1), band:-1, cutoff:560, focus:0, rocBySample:true };
+
+  // ---------- filter controls
+  const cf = document.getElementById("charFilters");
+  CH.forEach((c, f) => {
+    const div = document.createElement("div"); div.className = "f";
+    div.innerHTML = `<label>${short(c.feature)}</label><select data-f="${f}"><option value="-1">All</option>${
+      c.bins.map((b,i)=>`<option value="${i}">${b.label}</option>`).join("")}</select>`;
+    cf.appendChild(div);
+  });
+  cf.addEventListener("change", e => { const f = +e.target.dataset.f; S.bins[f] = +e.target.value; update(); });
+  const bandSel = document.getElementById("bandSel");
+  bandSel.innerHTML = `<option value="-1">All</option>` + d3.range(NB).map(i=>`<option value="${i}">${bandLabel(i)}</option>`).join("");
+  bandSel.onchange = () => { S.band = +bandSel.value; update(); };
+  document.querySelectorAll("#sampleSeg button").forEach(b => b.onclick = () => { S.sample = b.dataset.v; update(); });
+  document.getElementById("resetBtn").onclick = () => { S.sample="all"; S.bins.fill(-1); S.band=-1; update(); };
+
+  function syncControls(){
+    document.querySelectorAll("#sampleSeg button").forEach(b => b.classList.toggle("on", b.dataset.v===S.sample));
+    cf.querySelectorAll("select").forEach(s => s.value = S.bins[+s.dataset.f]);
+    bandSel.value = S.band;
+    const chips = [];
+    if (S.sample!=="all") chips.push([`Sample: ${S.sample==="0"?"Development":"Holdout"}`, () => S.sample="all"]);
+    S.bins.forEach((b,f) => { if (b>=0) chips.push([`${short(CH[f].feature)}: ${CH[f].bins[b].label}`, () => S.bins[f]=-1]); });
+    if (S.band>=0) chips.push([`Score ${bandLabel(S.band)}`, () => S.band=-1]);
+    const el = document.getElementById("chips");
+    el.innerHTML = chips.length ? "" : `<span class="chip none">No filters: showing all accounts. Click bars or table rows to filter.</span>`;
+    chips.forEach(([t, clear]) => {
+      const c = document.createElement("span"); c.className = "chip";
+      c.innerHTML = `${t}<button aria-label="Remove filter">×</button>`;
+      c.querySelector("button").onclick = () => { clear(); update(); };
+      el.appendChild(c);
+    });
+  }
+
+  // ---------- layout
+  document.getElementById("app").innerHTML = `
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="card c7"><div class="card-head"><div><h2>Score distribution</h2><div class="note">Share of goods and bads at each score (10-point buckets). Dashed line = cut-off.</div></div></div>
+      <div class="legend"><span><i style="background:var(--good)"></i>Goods</span><span><i style="background:var(--bad)"></i>Bads</span></div>
+      <div class="chart" id="distChart"></div></div>
+    <div class="card c5"><div class="card-head"><div><h2>Bad rate by score band</h2><div class="note">Observed bad rate vs PD implied by the score. Click a bar to filter.</div></div></div>
+      <div class="legend"><span><i class="sq" style="background:var(--good)"></i>Observed bad rate</span><span><i style="background:var(--bad)"></i>Score-implied PD</span></div>
+      <div class="chart" id="bandChart"></div></div>
+
+    <div class="card c4"><div class="card-head"><div><h2>ROC curve</h2><div class="note">Bads caught vs goods declined as the cut-off rises.</div></div>
+      <label class="toggle"><input type="checkbox" id="rocSplit" checked>Split by sample</label></div>
+      <div class="legend" id="rocLegend"></div>
+      <div class="chart" id="rocChart"></div></div>
+    <div class="card c4"><h2>KS separation</h2><div class="note">Cumulative share of bads and goods at or below each score.</div>
+      <div class="legend"><span><i style="background:var(--bad)"></i>Bads (cumulative)</span><span><i style="background:var(--good)"></i>Goods (cumulative)</span></div>
+      <div class="chart" id="ksChart"></div></div>
+    <div class="card c4"><h2>Cut-off strategy</h2><div class="note">Decline applicants scoring below the cut-off.</div>
+      <div class="cut-row"><input type="range" id="cutoff" min="440" max="630" step="5" value="560" aria-label="Cut-off score"><output id="cutOut">560</output></div>
+      <div class="strategy" id="strategy"></div>
+      <div class="legend"><span><i style="background:var(--good)"></i>Bad rate of approved accounts vs approval rate</span></div>
+      <div class="chart" id="tradeChart"></div></div>
+
+    <div class="card c7"><div class="card-head"><div><h2>Characteristic analysis</h2><div class="note">Bad rate and account share per attribute, with points awarded. Click a bar to filter; other filters stay applied.</div></div>
+      <select id="focusSel" aria-label="Characteristic"></select></div>
+      <div class="legend"><span><i class="sq" style="background:var(--good)"></i>Bad rate (bar)</span><span><i class="sq" style="background:var(--muted)"></i>Share of accounts (strip)</span></div>
+      <div class="chart" id="charChart"></div></div>
+    <div class="card c5"><h2>Information Value</h2><div class="note">Predictive power of every candidate characteristic (development sample).</div>
+      <div class="legend"><span><i class="sq" style="background:var(--good)"></i>In scorecard</span><span><i class="sq" style="background:var(--muted)"></i>Dropped</span></div>
+      <div class="chart" id="ivChart"></div></div>
+
+    <div class="card c7"><h2>Scorecard points table</h2><div class="note">Accounts and bad rate reflect the current filters. Click a row to filter on that attribute.</div>
+      <div class="scroll"><table id="pointsTable"></table></div></div>
+    <div class="card c5"><h2>Stability: holdout vs development</h2><div class="note">PSI on score and CSI on each characteristic, for the current filters (sample filter ignored). Below 0.10 is stable, 0.10–0.25 needs monitoring, above 0.25 means the population has shifted.</div>
+      <table id="stabTable"></table>
+      <h2 style="margin-top:16px">Characteristic selection log</h2>
+      <div class="scroll" style="max-height:220px"><table id="selTable"></table></div></div>
+  </div>`;
+
+  const focusSel = document.getElementById("focusSel");
+  focusSel.innerHTML = CH.map((c,f)=>`<option value="${f}">${short(c.feature)}</option>`).join("");
+  focusSel.onchange = () => { S.focus = +focusSel.value; update(); };
+  const cutEl = document.getElementById("cutoff"), cutOut = document.getElementById("cutOut");
+  cutEl.oninput = () => { S.cutoff = +cutEl.value; cutOut.textContent = S.cutoff; renderCutDependent(); };
+  document.getElementById("rocSplit").onchange = e => { S.rocBySample = e.target.checked; renderRoc(); };
+
+  // ---------- aggregation (single pass, crossfilter-style)
+  let A;
+  function aggregate(){
+    const L = SMAX + 1;
+    const hG = [new Float64Array(L), new Float64Array(L)], hB = [new Float64Array(L), new Float64Array(L)];
+    const cG = CH.map(c => [new Float64Array(c.bins.length), new Float64Array(c.bins.length)]);
+    const cB = CH.map(c => [new Float64Array(c.bins.length), new Float64Array(c.bins.length)]);
+    const bG = [new Float64Array(NB), new Float64Array(NB)], bB = [new Float64Array(NB), new Float64Array(NB)];
+    const fbins = S.bins, fband = S.band;
+    for (let i=0; i<N; i++){
+      let fails = 0, which = -1;
+      for (let f=0; f<NF; f++){ const v = fbins[f]; if (v>=0 && bins[f][i]!==v){ fails++; which=f; if (fails>1) break; } }
+      if (fails>1) continue;
+      const bandFail = fband>=0 && band[i]!==fband;
+      const sm = samp[i], y = bad[i];
+      if (fails===0 && !bandFail){
+        (y ? hB : hG)[sm][score[i]]++;
+        for (let f=0; f<NF; f++) (y ? cB : cG)[f][sm][bins[f][i]]++;
+        (y ? bB : bG)[sm][band[i]]++;
+      } else if (fails===1 && !bandFail){
+        (y ? cB : cG)[which][sm][bins[which][i]]++;
+      } else if (fails===0 && bandFail){
+        (y ? bB : bG)[sm][band[i]]++;
+      }
+    }
+    const pick = arr => S.sample==="all" ? arr[0].map((v,i)=>v+arr[1][i]) : arr[+S.sample];
+    A = { hG, hB, G: pick(hG), B: pick(hB),
+          charG: cG.map(pick), charB: cB.map(pick), bandG: pick(bG), bandB: pick(bB) };
+  }
+
+  // ---------- metrics from score histograms
+  function metricsFrom(G, B){
+    let nG=0, nB=0, sum=0;
+    for (let s=SMIN; s<=SMAX; s++){ nG+=G[s]; nB+=B[s]; sum += s*(G[s]+B[s]); }
+    if (nG===0 || nB===0) return { nG, nB, n:nG+nB, badRate: nB/(nG+nB||1), auc:NaN, gini:NaN, ks:NaN, ksAt:NaN, mean: sum/(nG+nB||1), roc:[], cum:[] };
+    let cB=0, cG=0, auc=0, ks=0, ksAt=SMIN; const roc=[[0,0,SMIN]], cum=[];
+    for (let s=SMIN; s<=SMAX; s++){
+      auc += B[s]*(nG - cG - G[s]*0.5);
+      cB += B[s]; cG += G[s];
+      const d = cB/nB - cG/nG; if (d>ks){ ks=d; ksAt=s; }
+      if (G[s]+B[s]>0){ roc.push([cG/nG, cB/nB, s]); cum.push([s, cB/nB, cG/nG]); }
+    }
+    auc /= nG*nB;
+    return { nG, nB, n:nG+nB, badRate:nB/(nG+nB), auc, gini:2*auc-1, ks, ksAt, mean:sum/(nG+nB), roc, cum };
+  }
+  function psiFrom(E, Act){ // arrays of counts per bucket
+    const se = d3.sum(E), sa = d3.sum(Act); if (!se || !sa) return NaN;
+    let p=0; for (let i=0;i<E.length;i++){ const e=Math.max(E[i]/se,1e-6), a=Math.max(Act[i]/sa,1e-6); p += (a-e)*Math.log(a/e); }
+    return p;
+  }
+  function scorePsi(){
+    const dev = A.hG[0].map((v,i)=>v+A.hB[0][i]), hol = A.hG[1].map((v,i)=>v+A.hB[1][i]);
+    const tot = d3.sum(dev); if (!tot || !d3.sum(hol)) return NaN;
+    // decile buckets on the development distribution
+    const edges=[]; let c=0, k=1;
+    for (let s=SMIN; s<=SMAX && k<10; s++){ c+=dev[s]; while (k<10 && c>=tot*k/10){ edges.push(s); k++; } }
+    const ue = [...new Set(edges)], E = new Array(ue.length+1).fill(0), Ac = new Array(ue.length+1).fill(0);
+    for (let s=SMIN; s<=SMAX; s++){ let b=0; while (b<ue.length && s>ue[b]) b++; E[b]+=dev[s]; Ac[b]+=hol[s]; }
+    return psiFrom(E, Ac);
+  }
+  const psiBadge = v => isNaN(v) ? `<span class="badge">n/a</span>` :
+    v<0.10 ? `<span class="badge good">● Stable</span>` : v<0.25 ? `<span class="badge warn">▲ Monitor</span>` : `<span class="badge crit">■ Shift</span>`;
+
+  // ---------- chart scaffolding
+  function frame(id, height, m={t:10,r:14,b:38,l:46}){
+    const el = document.getElementById(id); el.innerHTML = "";
+    const w = Math.max(el.clientWidth, 260);
+    const svg = d3.select(el).append("svg").attr("width", w).attr("height", height).attr("role","img");
+    const g = svg.append("g").attr("transform",`translate(${m.l},${m.t})`);
+    return { svg, g, w: w-m.l-m.r, h: height-m.t-m.b, m };
+  }
+  function axes(F, x, y, {xf, yf, xl, yl, xt=6, yt=5}={}){
+    F.g.append("g").attr("class","gridline").call(d3.axisLeft(y).ticks(yt).tickSize(-F.w).tickFormat(""));
+    F.g.append("g").attr("class","axis").attr("transform",`translate(0,${F.h})`).call(d3.axisBottom(x).ticks(xt).tickFormat(xf).tickSizeOuter(0));
+    F.g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(yt).tickFormat(yf).tickSizeOuter(0)).call(g=>g.select(".domain").remove());
+    if (xl) F.g.append("text").attr("class","axlabel").attr("x",F.w).attr("y",F.h+32).attr("text-anchor","end").text(xl);
+    if (yl) F.g.append("text").attr("class","axlabel").attr("x",-F.m.l+2).attr("y",-2).text(yl);
+  }
+  const css = v => `var(${v})`;
+
+  // ---------- KPIs
+  let MET;
+  function renderKpis(){
+    MET = metricsFrom(A.G, A.B);
+    const psi = scorePsi();
+    const k = [
+      ["Accounts", fmtInt(MET.n), `${fmtInt(MET.nB)} bads`],
+      ["Bad rate", fmtPct2(MET.badRate), `Portfolio 6.70%`],
+      ["Gini", isNaN(MET.gini)?"–":fmt3(MET.gini), "Strong if above 0.60"],
+      ["KS", isNaN(MET.ks)?"–":fmt3(MET.ks), isNaN(MET.ksAt)?"":`Max separation at score ${MET.ksAt}`],
+      ["AUC", isNaN(MET.auc)?"–":fmt3(MET.auc), "Area under the ROC curve"],
+      ["Mean score", isNaN(MET.mean)?"–":d3.format(".0f")(MET.mean), `PD ${isNaN(MET.mean)?"–":fmtPct(pdOf(MET.mean))} at the mean`],
+      ["Score PSI", isNaN(psi)?"–":fmt4(psi), psiBadge(psi) + " holdout vs dev"],
+    ];
+    document.getElementById("kpis").innerHTML = k.map(([a,b,c]) =>
+      `<div class="kpi"><div class="k">${a}</div><div class="v">${b}</div><div class="d">${c}</div></div>`).join("");
+  }
+
+  // ---------- score distribution
+  function renderDist(){
+    const F = frame("distChart", 260);
+    const lo = Math.floor(SMIN/10)*10, hi = Math.ceil((SMAX+1)/10)*10;
+    const buckets = d3.range(lo, hi, 10).map(b => { let g=0, bb=0; for (let s=b; s<b+10 && s<=SMAX; s++){ g+=A.G[s]||0; bb+=A.B[s]||0; } return {b, g, bb}; });
+    const tg = d3.sum(buckets,d=>d.g)||1, tb = d3.sum(buckets,d=>d.bb)||1;
+    buckets.forEach(d => { d.sg=d.g/tg; d.sb=d.bb/tb; });
+    const x = d3.scaleLinear().domain([lo, hi]).range([0,F.w]);
+    const y = d3.scaleLinear().domain([0, d3.max(buckets, d=>Math.max(d.sg,d.sb))*1.1 || 1]).nice().range([F.h,0]);
+    axes(F, x, y, {yf:d3.format(".0%"), xl:"Score", yl:"Share of group"});
+    [["sg","--good"],["sb","--bad"]].forEach(([k,c]) => {
+      F.g.append("path").datum(buckets).attr("fill","none").style("stroke",css(c)).attr("stroke-width",2)
+        .attr("d", d3.line().x(d=>x(d.b+5)).y(d=>y(d[k])).curve(d3.curveMonotoneX));
+    });
+    const cut = F.g.append("g").attr("class","cutline");
+    cut.append("line").attr("y1",0).attr("y2",F.h).style("stroke",css("--ink-2")).attr("stroke-dasharray","4 3");
+    cut.append("text").attr("y",10).attr("font-size",11).style("fill",css("--ink-2"));
+    const moveCut = () => { const cx = x(S.cutoff); cut.select("line").attr("x1",cx).attr("x2",cx); cut.select("text").attr("x",cx+4).text(`cut-off ${S.cutoff}`); };
+    moveCut(); F.moveCut = moveCut; distF = F;
+    const hl = F.g.append("line").attr("y1",0).attr("y2",F.h).style("stroke",css("--ink-3")).style("opacity",0);
+    const dots = [["--good"],["--bad"]].map(([c]) => F.g.append("circle").attr("r",4.5).style("fill",css(c)).style("stroke",css("--surface")).attr("stroke-width",2).style("opacity",0));
+    F.g.append("rect").attr("width",F.w).attr("height",F.h).attr("fill","transparent")
+      .on("mousemove", ev => {
+        const [mx] = d3.pointer(ev); const d = buckets[Math.max(0,Math.min(buckets.length-1, Math.floor((x.invert(mx)-lo)/10)))];
+        const cx = x(d.b+5); hl.attr("x1",cx).attr("x2",cx).style("opacity",1);
+        dots[0].attr("cx",cx).attr("cy",y(d.sg)).style("opacity",1); dots[1].attr("cx",cx).attr("cy",y(d.sb)).style("opacity",1);
+        showTip(ev, `Score ${d.b}–${d.b+9}`, [["Goods", fmtPct(d.sg), css("--good")], ["Bads", fmtPct(d.sb), css("--bad")],
+          ["Accounts", fmtInt(d.g+d.bb)], ["Bad rate", d.g+d.bb ? fmtPct(d.bb/(d.g+d.bb)) : "–"]]);
+      })
+      .on("mouseleave", () => { hl.style("opacity",0); dots.forEach(d=>d.style("opacity",0)); hideTip(); });
+  }
+  let distF;
+
+  // ---------- bad rate by band
+  function renderBand(){
+    const F = frame("bandChart", 260, {t:10,r:10,b:46,l:46});
+    const rows = d3.range(NB).map(i => { const n = A.bandG[i]+A.bandB[i];
+      const mid = i===0 ? BAND_EDGES[0]-10 : i===NB-1 ? BAND_EDGES.at(-1)+10 : (BAND_EDGES[i-1]+BAND_EDGES[i])/2;
+      return {i, n, br: n ? A.bandB[i]/n : 0, pd: pdOf(mid)}; });
+    const tot = d3.sum(rows,d=>d.n)||1;
+    const x = d3.scaleBand().domain(rows.map(d=>d.i)).range([0,F.w]).padding(0.22);
+    const y = d3.scaleLinear().domain([0, Math.max(d3.max(rows,d=>Math.max(d.br,d.pd)),0.05)]).nice().range([F.h,0]);
+    F.g.append("g").attr("class","gridline").call(d3.axisLeft(y).ticks(5).tickSize(-F.w).tickFormat(""));
+    F.g.append("g").attr("class","axis").attr("transform",`translate(0,${F.h})`).call(d3.axisBottom(x).tickFormat(bandLabel).tickSizeOuter(0))
+      .selectAll("text").attr("transform","rotate(-35)").attr("text-anchor","end").attr("dx","-4").attr("dy","6");
+    F.g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%"))).call(g=>g.select(".domain").remove());
+    const r = 4, bw = x.bandwidth();
+    F.g.selectAll(".bar").data(rows).join("path").attr("class","bar")
+      .attr("d", d => { const h = F.h - y(d.br), x0 = x(d.i); if (h<=0) return ""; const rr=Math.min(r,h);
+        return `M${x0},${F.h}V${y(d.br)+rr}Q${x0},${y(d.br)} ${x0+rr},${y(d.br)}H${x0+bw-rr}Q${x0+bw},${y(d.br)} ${x0+bw},${y(d.br)+rr}V${F.h}Z`; })
+      .style("fill",css("--good")).style("opacity", d => S.band<0 || S.band===d.i ? 1 : 0.3);
+    F.g.append("path").datum(rows).attr("fill","none").style("stroke",css("--bad")).attr("stroke-width",2)
+      .attr("d", d3.line().x(d=>x(d.i)+bw/2).y(d=>y(d.pd)));
+    F.g.selectAll(".pd").data(rows).join("circle").attr("cx",d=>x(d.i)+bw/2).attr("cy",d=>y(d.pd)).attr("r",4)
+      .style("fill",css("--bad")).style("stroke",css("--surface")).attr("stroke-width",2);
+    F.g.selectAll(".hit").data(rows).join("rect").attr("x",d=>x(d.i)-x.step()*x.paddingInner()/2).attr("width",x.step()).attr("y",0).attr("height",F.h)
+      .attr("fill","transparent").style("cursor","pointer")
+      .on("mousemove",(ev,d)=>showTip(ev, `Score ${bandLabel(d.i)}`, [["Accounts", `${fmtInt(d.n)} (${fmtPct(d.n/tot)})`],
+        ["Observed bad rate", d.n?fmtPct(d.br):"–", css("--good")], ["Score-implied PD", fmtPct(d.pd), css("--bad")], ["", S.band===d.i?"Click to clear":"Click to filter"]]))
+      .on("mouseleave", hideTip)
+      .on("click",(ev,d)=>{ S.band = S.band===d.i ? -1 : d.i; hideTip(); update(); });
+  }
+
+  // ---------- ROC
+  function renderRoc(){
+    const F = frame("rocChart", 250, {t:10,r:12,b:38,l:42});
+    const x = d3.scaleLinear().domain([0,1]).range([0,F.w]), y = d3.scaleLinear().domain([0,1]).range([F.h,0]);
+    axes(F, x, y, {xf:d3.format(".0%"), yf:d3.format(".0%"), xl:"Goods declined", yl:"Bads declined", xt:5});
+    F.g.append("line").attr("x1",0).attr("y1",F.h).attr("x2",F.w).attr("y2",0).style("stroke",css("--ink-3")).attr("stroke-dasharray","4 3");
+    const split = S.rocBySample && S.sample==="all";
+    const series = split
+      ? [["Development", metricsFrom(A.hG[0],A.hB[0]), "--good"], ["Holdout", metricsFrom(A.hG[1],A.hB[1]), "--bad"]]
+      : [[S.sample==="0"?"Development":S.sample==="1"?"Holdout":"All accounts", MET, "--good"]];
+    document.getElementById("rocLegend").innerHTML = series.map(([n,m,c]) =>
+      `<span><i style="background:${css(c)}"></i>${n} · Gini ${isNaN(m.gini)?"–":fmt3(m.gini)}</span>`).join("");
+    series.forEach(([n,m,c]) => F.g.append("path").datum(m.roc).attr("fill","none").style("stroke",css(c)).attr("stroke-width",2)
+      .attr("d", d3.line().x(d=>x(d[0])).y(d=>y(d[1]))));
+    const dot = F.g.append("circle").attr("r",4.5).style("stroke",css("--surface")).attr("stroke-width",2).style("opacity",0);
+    F.g.append("rect").attr("width",F.w).attr("height",F.h).attr("fill","transparent")
+      .on("mousemove", ev => {
+        const [mx] = d3.pointer(ev), fx = x.invert(mx); const [n,m,c] = series[series.length-1];
+        if (!m.roc.length) return;
+        const p = m.roc[Math.min(m.roc.length-1, d3.bisector(d=>d[0]).left(m.roc, fx))];
+        dot.attr("cx",x(p[0])).attr("cy",y(p[1])).style("fill",css(c)).style("opacity",1);
+        showTip(ev, `${n}: decline score ≤ ${p[2]}`, [["Bads declined", fmtPct(p[1])], ["Goods declined", fmtPct(p[0])]]);
+      }).on("mouseleave", () => { dot.style("opacity",0); hideTip(); });
+  }
+
+  // ---------- KS
+  function renderKs(){
+    const F = frame("ksChart", 250, {t:10,r:12,b:38,l:42});
+    const c = MET.cum; if (!c.length){ F.g.append("text").text("No bads/goods in selection").style("fill",css("--ink-2")); return; }
+    const x = d3.scaleLinear().domain([SMIN, SMAX]).range([0,F.w]), y = d3.scaleLinear().domain([0,1]).range([F.h,0]);
+    axes(F, x, y, {yf:d3.format(".0%"), xl:"Score", xt:5});
+    F.g.append("path").datum(c).attr("fill","none").style("stroke",css("--bad")).attr("stroke-width",2).attr("d", d3.line().x(d=>x(d[0])).y(d=>y(d[1])).curve(d3.curveStepAfter));
+    F.g.append("path").datum(c).attr("fill","none").style("stroke",css("--good")).attr("stroke-width",2).attr("d", d3.line().x(d=>x(d[0])).y(d=>y(d[2])).curve(d3.curveStepAfter));
+    const k = c.find(d=>d[0]===MET.ksAt);
+    if (k){
+      F.g.append("line").attr("x1",x(k[0])).attr("x2",x(k[0])).attr("y1",y(k[1])).attr("y2",y(k[2])).style("stroke",css("--ink")).attr("stroke-width",1.5);
+      F.g.append("text").attr("x",x(k[0])+6).attr("y",y((k[1]+k[2])/2)).attr("font-size",11).style("fill",css("--ink"))
+        .text(`KS ${fmt3(MET.ks)} @ ${k[0]}`).attr("text-anchor", x(k[0]) > F.w*0.7 ? "end" : "start").attr("dx", x(k[0]) > F.w*0.7 ? -12 : 0);
+    }
+    const hl = F.g.append("line").attr("y1",0).attr("y2",F.h).style("stroke",css("--ink-3")).style("opacity",0);
+    F.g.append("rect").attr("width",F.w).attr("height",F.h).attr("fill","transparent")
+      .on("mousemove", ev => { const s = Math.round(x.invert(d3.pointer(ev)[0]));
+        const i = Math.max(0, d3.bisector(d=>d[0]).right(c, s)-1), d = c[i];
+        hl.attr("x1",x(d[0])).attr("x2",x(d[0])).style("opacity",1);
+        showTip(ev, `Score ≤ ${d[0]}`, [["Bads", fmtPct(d[1]), css("--bad")], ["Goods", fmtPct(d[2]), css("--good")], ["Gap", fmtPct(d[1]-d[2])]]); })
+      .on("mouseleave", () => { hl.style("opacity",0); hideTip(); });
+  }
+
+  // ---------- cut-off strategy
+  let tradeF;
+  function strategyAt(cut){
+    let dG=0,dB=0,aG=0,aB=0;
+    for (let s=SMIN; s<=SMAX; s++){ if (s<cut){ dG+=A.G[s]; dB+=A.B[s]; } else { aG+=A.G[s]; aB+=A.B[s]; } }
+    const n = dG+dB+aG+aB;
+    return { approve:(aG+aB)/n, badApproved: aB/(aG+aB||1), badDeclined: dB/(dG+dB||1), badsAvoided: dB/(dB+aB||1), goodsLost: dG/(dG+aG||1), n };
+  }
+  function renderStrategy(){
+    const st = strategyAt(S.cutoff);
+    const v = (k,val) => `<div class="mini"><div class="k">${k}</div><div class="v">${val}</div></div>`;
+    document.getElementById("strategy").innerHTML = st.n ? [
+      v("Approval rate", fmtPct(st.approve)), v("Bad rate approved", fmtPct2(st.badApproved)),
+      v("Bads avoided", fmtPct(st.badsAvoided)), v("Goods lost", fmtPct(st.goodsLost)), v("Bad rate declined", fmtPct(st.badDeclined))
+    ].join("") : `<div class="note">No accounts in selection.</div>`;
+  }
+  function renderTrade(){
+    const F = frame("tradeChart", 190, {t:8,r:12,b:36,l:46});
+    const pts = d3.range(440, 631, 5).map(c => ({c, ...strategyAt(c)})).filter(d=>d.approve>0);
+    const x = d3.scaleLinear().domain([0,1]).range([0,F.w]);
+    const y = d3.scaleLinear().domain([0, d3.max(pts,d=>d.badApproved)||0.1]).nice().range([F.h,0]);
+    axes(F, x, y, {xf:d3.format(".0%"), yf:d3.format(".1%"), xl:"Approval rate", yt:4, xt:5});
+    F.g.append("path").datum(pts).attr("fill","none").style("stroke",css("--good")).attr("stroke-width",2).attr("d", d3.line().x(d=>x(d.approve)).y(d=>y(d.badApproved)));
+    F.cur = F.g.append("circle").attr("r",5.5).style("fill",css("--good")).style("stroke",css("--surface")).attr("stroke-width",2);
+    F.lab = F.g.append("text").attr("font-size",11).style("fill",css("--ink"));
+    F.x=x; F.y=y; tradeF = F; moveTrade();
+    F.g.append("rect").attr("width",F.w).attr("height",F.h).attr("fill","transparent")
+      .on("mousemove", ev => { const ax = x.invert(d3.pointer(ev)[0]); const d = pts.reduce((a,b)=>Math.abs(b.approve-ax)<Math.abs(a.approve-ax)?b:a);
+        showTip(ev, `Cut-off ${d.c}`, [["Approval rate", fmtPct(d.approve)], ["Bad rate approved", fmtPct2(d.badApproved)], ["Bads avoided", fmtPct(d.badsAvoided)]]); })
+      .on("mouseleave", hideTip);
+  }
+  function moveTrade(){
+    if (!tradeF) return; const st = strategyAt(S.cutoff); if (!st.n) return;
+    const cx = tradeF.x(st.approve), cy = tradeF.y(st.badApproved);
+    tradeF.cur.attr("cx",cx).attr("cy",cy);
+    tradeF.lab.attr("x", cx + (cx > tradeF.w*0.65 ? -8 : 8)).attr("y", cy-8).attr("text-anchor", cx > tradeF.w*0.65 ? "end":"start").text(`cut-off ${S.cutoff}`);
+  }
+  function renderCutDependent(){ renderStrategy(); moveTrade(); if (distF) distF.moveCut(); }
+
+  // ---------- characteristic analysis
+  function renderChar(){
+    focusSel.value = S.focus;
+    const f = S.focus, c = CH[f];
+    const rows = c.bins.map((b,i) => { const n = A.charG[f][i]+A.charB[f][i]; return {i, label:b.label, pts:b.points, n, br: n? A.charB[f][i]/n : 0}; });
+    const tot = d3.sum(rows,d=>d.n)||1;
+    const F = frame("charChart", 290, {t:22,r:10,b:62,l:46});
+    const x = d3.scaleBand().domain(rows.map(d=>d.i)).range([0,F.w]).padding(0.25);
+    const y = d3.scaleLinear().domain([0, Math.max(d3.max(rows,d=>d.br),0.05)*1.12]).nice().range([F.h-14,0]);
+    F.g.append("g").attr("class","gridline").call(d3.axisLeft(y).ticks(5).tickSize(-F.w).tickFormat(""));
+    F.g.append("g").attr("class","axis").attr("transform",`translate(0,${F.h})`).call(d3.axisBottom(x).tickFormat(i=>rows[i].label).tickSizeOuter(0))
+      .selectAll("text").attr("transform","rotate(-25)").attr("text-anchor","end").attr("dx","-4").attr("dy","6");
+    F.g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%"))).call(g=>g.select(".domain").remove());
+    const bw = x.bandwidth(), sel = S.bins[f];
+    F.g.selectAll(".bar").data(rows).join("path")
+      .attr("d", d => { const top=y(d.br), h=(F.h-14)-top, x0=x(d.i); if (h<=0) return ""; const rr=Math.min(4,h);
+        return `M${x0},${F.h-14}V${top+rr}Q${x0},${top} ${x0+rr},${top}H${x0+bw-rr}Q${x0+bw},${top} ${x0+bw},${top+rr}V${F.h-14}Z`; })
+      .style("fill",css("--good")).style("opacity", d => sel<0 || sel===d.i ? 1 : 0.3);
+    // share strip under bars
+    F.g.selectAll(".share").data(rows).join("rect").attr("x",d=>x(d.i)).attr("y",F.h-10).attr("height",6).attr("rx",2)
+      .attr("width",d=>Math.max(1,bw*d.n/tot/d3.max(rows,r=>r.n/tot||0.0001))).style("fill",css("--muted"));
+    F.g.selectAll(".pl").data(rows).join("text").attr("x",d=>x(d.i)+bw/2).attr("y",d=>y(d.br)-6).attr("text-anchor","middle")
+      .attr("font-size",11).style("fill",css("--ink-2")).text(d=>`${d.pts} pts`);
+    F.g.selectAll(".hit").data(rows).join("rect").attr("x",d=>x(d.i)-x.step()*x.paddingInner()/2).attr("width",x.step()).attr("y",0).attr("height",F.h)
+      .attr("fill","transparent").style("cursor","pointer")
+      .on("mousemove",(ev,d)=>showTip(ev, `${short(c.feature)}: ${d.label}`, [["Points", d.pts], ["Accounts", `${fmtInt(d.n)} (${fmtPct(d.n/tot)})`],
+        ["Bad rate", d.n?fmtPct(d.br):"–"], ["WoE (dev)", fmt3(c.bins[d.i].woe)], ["", sel===d.i?"Click to clear":"Click to filter"]]))
+      .on("mouseleave",hideTip)
+      .on("click",(ev,d)=>{ S.bins[f] = S.bins[f]===d.i ? -1 : d.i; hideTip(); update(); });
+  }
+
+  // ---------- IV ranking (static)
+  function renderIv(){
+    const used = new Set(CH.map(c=>c.feature)), d = M.iv_ranking;
+    const F = frame("ivChart", 300, {t:4,r:46,b:30,l:150});
+    const y = d3.scaleBand().domain(d.map(r=>r.feature)).range([0,F.h]).padding(0.28);
+    const x = d3.scaleLinear().domain([0, d3.max(d,r=>r.iv)]).nice().range([0,F.w]);
+    F.g.append("g").attr("class","gridline").call(d3.axisBottom(x).ticks(5).tickSize(F.h).tickFormat(""));
+    F.g.append("g").attr("class","axis").attr("transform",`translate(0,${F.h})`).call(d3.axisBottom(x).ticks(5).tickSizeOuter(0));
+    F.g.append("g").attr("class","axis").call(d3.axisLeft(y).tickFormat(short).tickSize(0)).call(g=>g.select(".domain").remove()).selectAll("text").attr("dx","-6");
+    [0.02,0.1,0.3].forEach(t => F.g.append("line").attr("x1",x(t)).attr("x2",x(t)).attr("y1",0).attr("y2",F.h).style("stroke",css("--ink-3")).attr("stroke-dasharray","2 3"));
+    const bh = y.bandwidth();
+    F.g.selectAll(".b").data(d).join("path").attr("d", r => { const w=x(r.iv), y0=y(r.feature), rr=Math.min(4,w);
+        return `M0,${y0}H${w-rr}Q${w},${y0} ${w},${y0+rr}V${y0+bh-rr}Q${w},${y0+bh} ${w-rr},${y0+bh}H0Z`; })
+      .style("fill", r => used.has(r.feature) ? css("--good") : css("--muted"));
+    F.g.selectAll(".v").data(d).join("text").attr("x",r=>x(r.iv)+5).attr("y",r=>y(r.feature)+bh/2+4).attr("font-size",11).style("fill",css("--ink-2")).text(r=>fmt3(r.iv));
+    const log = Object.fromEntries(M.selection_log.map(r=>[r.feature, r]));
+    F.g.selectAll(".h").data(d).join("rect").attr("x",-F.m.l).attr("width",F.w+F.m.l+F.m.r).attr("y",r=>y(r.feature)-y.step()*y.paddingInner()/2).attr("height",y.step()).attr("fill","transparent")
+      .on("mousemove",(ev,r)=>showTip(ev, short(r.feature), [["IV", fmt4(r.iv)], ["Strength", r.power], ["Decision", log[r.feature] ? `${log[r.feature].decision}: ${log[r.feature].reason}` : ""]]))
+      .on("mouseleave",hideTip);
+    F.g.append("text").attr("class","axlabel").attr("x",F.w).attr("y",F.h+26).attr("text-anchor","end").text("IV (dotted: 0.02 · 0.1 · 0.3)");
+  }
+
+  // ---------- points table
+  function renderPoints(){
+    let html = `<thead><tr><th>Characteristic</th><th>Attribute</th><th class="num">Points</th><th class="num">WoE</th><th class="num">Accounts</th><th class="num">Bad rate</th></tr></thead><tbody>`;
+    CH.forEach((c,f) => {
+      const tot = d3.sum(c.bins, (b,i)=>A.charG[f][i]+A.charB[f][i]) || 1;
+      c.bins.forEach((b,i) => { const n = A.charG[f][i]+A.charB[f][i];
+        html += `<tr class="clickable ${S.bins[f]===i?"sel":""}" data-f="${f}" data-i="${i}"><td class="feat-cell">${i===0?short(c.feature):""}</td><td><code>${b.label}</code></td>
+          <td class="num"><b>${b.points}</b></td><td class="num">${fmt3(b.woe)}</td><td class="num">${fmtInt(n)} <span style="color:var(--ink-3)">(${fmtPct(n/tot)})</span></td>
+          <td class="num">${n?fmtPct(A.charB[f][i]/n):"–"}</td></tr>`; });
+    });
+    const t = document.getElementById("pointsTable"); t.innerHTML = html + "</tbody>";
+    t.querySelectorAll("tr.clickable").forEach(tr => tr.onclick = () => { const f=+tr.dataset.f, i=+tr.dataset.i; S.bins[f] = S.bins[f]===i?-1:i; S.focus=f; update(); });
+  }
+
+  // ---------- stability
+  function renderStab(){
+    const psi = scorePsi();
+    let html = `<thead><tr><th>Measure</th><th class="num">Index</th><th>Status</th></tr></thead><tbody>
+      <tr><td><b>Score PSI</b></td><td class="num">${isNaN(psi)?"–":fmt4(psi)}</td><td>${psiBadge(psi)}</td></tr>`;
+    // CSI needs per-sample char counts within current filters (own filter excluded, matching the char chart)
+    CH.forEach((c,f) => {
+      const dev = c.bins.map((_,i)=>0), hol = c.bins.map((_,i)=>0);
+      // recompute quickly from per-sample aggregates kept in A (sum over goods+bads)
+      for (let i=0;i<c.bins.length;i++){ dev[i] = A.csiDev[f][i]; hol[i] = A.csiHol[f][i]; }
+      const v = psiFrom(dev, hol);
+      html += `<tr><td>CSI · ${short(c.feature)}</td><td class="num">${isNaN(v)?"–":fmt4(v)}</td><td>${psiBadge(v)}</td></tr>`;
+    });
+    document.getElementById("stabTable").innerHTML = html + "</tbody>";
+  }
+  function renderSel(){
+    document.getElementById("selTable").innerHTML = `<thead><tr><th>Characteristic</th><th>Decision</th><th>Reason</th></tr></thead><tbody>` +
+      M.selection_log.map(r => `<tr><td>${short(r.feature)}</td><td>${r.decision==="kept"?"✓ kept":"✕ dropped"}</td><td style="color:var(--ink-2)">${r.reason}</td></tr>`).join("") + "</tbody>";
+  }
+
+  // ---------- update loop
+  function update(){
+    aggregate();
+    // per-sample characteristic counts for CSI (rows passing all filters, sample ignored)
+    A.csiDev = CH.map(c => c.bins.map(()=>0)); A.csiHol = CH.map(c => c.bins.map(()=>0));
+    for (let i=0;i<N;i++){
+      let ok = S.band<0 || band[i]===S.band;
+      for (let f=0; ok && f<NF; f++) if (S.bins[f]>=0 && bins[f][i]!==S.bins[f]) ok=false;
+      if (!ok) continue;
+      const tgt = samp[i] ? A.csiHol : A.csiDev;
+      for (let f=0; f<NF; f++) tgt[f][bins[f][i]]++;
+    }
+    syncControls(); renderKpis(); renderDist(); renderBand(); renderRoc(); renderKs();
+    renderStrategy(); renderTrade(); renderChar(); renderPoints(); renderStab();
+  }
+  renderIv(); renderSel(); update();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderIv(); renderDist(); renderBand(); renderRoc(); renderKs(); renderTrade(); renderChar(); }, 150); });
+}
+})();
+</script>
+</body>
+</html>

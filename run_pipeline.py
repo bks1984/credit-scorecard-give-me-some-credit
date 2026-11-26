@@ -39,7 +39,7 @@ def load(path: str) -> pd.DataFrame:
     return df
 
 
-def main(data: str, out: str, seed: int = 42) -> dict:
+def main(data: str, out: str, seed: int = 42, return_context: bool = False):
     out = Path(out)
     fig = out / "figures"
     fig.mkdir(parents=True, exist_ok=True)
@@ -104,6 +104,9 @@ def main(data: str, out: str, seed: int = 42) -> dict:
     print("\nSelected characteristics:", features)
     print(json.dumps({k: metrics[k] for k in ["development", "holdout", "psi_score_dev_vs_holdout",
                                                 "hosmer_lemeshow_holdout"]}, indent=2))
+    if return_context:
+        return metrics, {"scorecard": sc, "woe": woe, "iv": iv, "X_tr": X_tr, "X_te": X_te,
+                         "y_tr": y_tr, "y_te": y_te, "s_tr": s_tr, "s_te": s_te}
     return metrics
 
 

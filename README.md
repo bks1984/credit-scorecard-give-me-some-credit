@@ -20,6 +20,16 @@ The workflow follows the classical industry methodology (Siddiqi, *Credit Risk S
 
 Development sample Gini is 0.688, so the model does not overfit.
 
+### Interactive dashboard
+**[Open the live dashboard](https://bks1984.github.io/credit-scorecard-give-me-some-credit/)** ([`docs/index.html`](docs/index.html)).
+Filter by sample, score band or any scorecard attribute. Gini, KS, AUC, PSI/CSI, bad rate by band, ROC, the KS curve and the cut-off trade-off are all recomputed live from 149,390 account-level scores.
+
+Run it locally:
+```bash
+python export_dashboard_data.py           # rebuilds docs/data/dashboard.json
+python -m http.server 8000 --directory docs
+```
+
 ---
 
 ## 1. Business problem
@@ -189,6 +199,8 @@ Declining the bottom 10% of applicants removes **over half of all future default
 ```
 ├── run_pipeline.py          # end-to-end build: data -> scorecard -> validation pack
 ├── score_applicants.py      # deploys scorecard.json on new data (no model object needed)
+├── export_dashboard_data.py # account-level data for the interactive dashboard
+├── docs/                    # interactive d3.js dashboard (GitHub Pages)
 ├── src/scorecard/
 │   ├── binning.py           # monotonic supervised binning, WoE / IV
 │   ├── model.py             # selection, sign-constrained logistic regression, points scaling
